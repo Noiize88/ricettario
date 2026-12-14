@@ -157,7 +157,6 @@ details p{margin:6px 0 0;font-size:15px}
 .grp td.q{text-align:right;font-weight:700;white-space:nowrap;padding-left:10px;font-variant-numeric:tabular-nums}
 .grp td small{display:block;color:var(--soft);font-weight:400;font-size:13px}
 .sec{margin-top:28px}
-#mieNote{width:100%;box-sizing:border-box;font:inherit;font-size:16px;color:inherit;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px;min-height:110px;resize:vertical;line-height:1.45}
 .sec>h2{font-size:26px;margin-bottom:10px}
 .foot{margin-top:24px;font-size:14px;color:var(--soft)}
 .foot a{color:var(--brown)}
@@ -173,9 +172,6 @@ const S={db:null,recipes:[],r:null,plan:null,saveT:null,fav:new Set(),cat:null};
 try{S.cat=sessionStorage.getItem('ricettario:sezione')||null}catch(e){}
 const CAT=[['antipasti','Antipasti','🥗'],['primi','Primi','🍝'],['secondi','Secondi','🍗'],['dolci','Dolci','🍰']];
 const FAVK='ricettario:preferiti';
-// note personali per ricetta: restano su questo dispositivo, fuori dai dati cifrati
-function noteLoad(id){try{return localStorage.getItem('ricettario:note/'+id)||''}catch(e){return ''}}
-function noteSave(id,v){try{v.trim()?localStorage.setItem('ricettario:note/'+id,v):localStorage.removeItem('ricettario:note/'+id);return true}catch(e){return false}}
 try{S.fav=new Set(JSON.parse(localStorage.getItem(FAVK))||[])}catch(e){}
 const app=$('#app');
 
@@ -377,9 +373,6 @@ function renderRecipe(){
   <section class="sec"><h2>Ingredienti</h2>
     <p style="margin:0 0 12px"><button class="go" id="addSpesa">🛒 Aggiungi alla lista della spesa</button> <span class="hint" id="smsg" role="status"></span></p>
     <div class="ing" id="ing"></div></section>
-  <section class="sec"><h2><label for="mieNote">📝 Le mie note</label></h2>
-    <textarea id="mieNote" rows="4" placeholder="Scrivi qui: modifiche, cosa è venuto bene, cosa cambiare la prossima volta…">${esc(noteLoad(r.id))}</textarea>
-    <p class="hint" id="nmsg" role="status"></p></section>
   ${r.note?`<p class="foot">${esc(r.note)}</p>`:''}
   ${r.fonte&&/^https:\/\//.test(r.fonte)?`<p class="foot">Fonte: <a href="${esc(r.fonte)}" target="_blank" rel="noopener">${esc(r.fonteNome||r.fonte)}</a></p>`:''}`;
   $('#tot').hidden=!(f.passo||(r.base.peso>1&&f.peso>1));
@@ -467,9 +460,6 @@ app.addEventListener('click',e=>{
 });
 app.addEventListener('input',e=>{
   const t=e.target;if(!S.r)return;
-  if(t.id==='mieNote'){
-    const ok=noteSave(S.r.id,t.value);clearTimeout(S.noteT);$('#nmsg').textContent='';
-    S.noteT=setTimeout(()=>{const m=$('#nmsg');if(m)m.textContent=ok?'Nota salvata':'Salvataggio non riuscito'},600);return}
   if(t.type==='range'){S.plan.durate[t.dataset.id]=+t.value;$('#toast').textContent='';update();save()}
 });
 app.addEventListener('submit',e=>{
