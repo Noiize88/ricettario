@@ -62,6 +62,20 @@ main{padding:20px 0 60px}
 .fav[aria-pressed=true]{color:var(--gold)}
 .top .fav{position:static;flex:none}
 .top .th{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.spbtn{display:flex;align-items:center;gap:10px;background:var(--acc);color:#fff;text-decoration:none;border-radius:16px;padding:14px 16px;margin:0 0 12px;font-size:17px;font-weight:700;min-height:52px}
+.spbtn span{font-size:24px}
+.spbtn b{margin-left:auto;font-weight:600;font-size:14px;opacity:.9}
+.spadd{display:flex;gap:8px;margin:14px 0}
+.spadd input{flex:1;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px;min-height:44px}
+.spesa{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.spesa li{border-top:1px solid var(--line)}
+.spesa li:first-child{border-top:0}
+.spesa label{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 14px;min-height:48px;cursor:pointer}
+.spesa input{width:22px;height:22px;accent-color:var(--acc)}
+.spesa .nm small{display:block;color:var(--soft);font-size:12px}
+.spesa .q{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.spesa .q small{display:block;font-weight:400;color:var(--soft);font-size:12px}
+.spesa li.preso .nm,.spesa li.preso .q{text-decoration:line-through;opacity:.5}
 .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 4px}
 .tiles button{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);border-radius:18px;background:var(--card);padding:12px 4px 10px;min-height:96px}
 .tiles .ico{font-size:38px;line-height:1.1}
@@ -252,10 +266,62 @@ function renderHome(){
     const altre=S.recipes.filter(r=>!CAT.some(c=>c[0]===r.categoria));
     if(altre.length)sez.push({id:'altre',nome:'Altre',ric:altre});
   }
-  app.innerHTML=`<nav class="tiles" aria-label="Sezioni">${CAT.map(([id,nome,ico])=>`<button data-cat="${id}" aria-pressed="${S.cat===id}"><span class="ico" aria-hidden="true">${ico}</span><span class="nm">${nome}</span><span class="ct">${conta(id)}</span></button>`).join('')}</nav>
+  const nSp=spesaLoad().filter(e=>!e.fatto).length;
+  app.innerHTML=`<a class="spbtn" href="#spesa"><span aria-hidden="true">🛒</span> Lista della spesa <b>${nSp?nSp+' da comprare':'vuota'}</b></a>
+  <nav class="tiles" aria-label="Sezioni">${CAT.map(([id,nome,ico])=>`<button data-cat="${id}" aria-pressed="${S.cat===id}"><span class="ico" aria-hidden="true">${ico}</span><span class="nm">${nome}</span><span class="ct">${conta(id)}</span></button>`).join('')}</nav>
   ${S.cat?'':'<p class="hint" style="margin:6px 0 0">Tocca un\'icona per vedere le ricette di quella sezione.</p>'}
   ${sez.map(s=>`<section class="cat" id="sez-${s.id}"><h2>${esc(s.nome)} <small>${s.ric.length}</small></h2>${s.ric.length?`<div class="list">${s.ric.map(card).join('')}</div>`:`<p class="vuoto">${esc(s.vuoto)}</p>`}</section>`).join('')}
   <p class="add">${S.recipes.length} ricette · fonte: i tuoi ricettari GialloZafferano.</p>`;
+}
+
+// Lista della spesa: salvata su questo dispositivo
+const SPK='ricettario:spesa';
+function spesaLoad(){try{const l=JSON.parse(localStorage.getItem(SPK));return Array.isArray(l)?l:[]}catch(e){return []}}
+function spesaSave(l){try{localStorage.setItem(SPK,JSON.stringify(l))}catch(e){}}
+const chiaveSp=(nome,u)=>nome.toLowerCase().replace(/\s+/g,' ').trim()+'|'+(u||'');
+
+function aggiungiSpesa(){
+  const st=steps(),fac=factor(),mult={};
+  activeRules(st).forEach(g=>{mult[g.ingrediente]=(mult[g.ingrediente]||1)*g.fattore});
+  const l=spesaLoad();let n=0;
+  S.r.gruppi.forEach(gr=>gr.ingredienti.forEach(it=>{
+    const qb=it.qb||it.q==null;
+    const v=qb?null:it.q*(it.fisso?1:fac)*(it.id&&mult[it.id]?mult[it.id]:1);
+    const nome=it.nome.replace(/\s*\(.*$/,'').trim()||it.nome;
+    // preparazioni fatte nella ricetta stessa (es. la biga) non si comprano
+    if(/^(biga|lievitino|poolish|primo impasto|1° impasto)$/i.test(nome))return;
+    const u=qb?'':it.u,k=chiaveSp(nome,u);
+    let x=l.find(e=>e.k===k&&!e.fatto);
+    if(!x){x={k,nome,u,q:qb?null:0,ric:[],fatto:false};if(it.pezzo&&it.u==='g'){x.pezzo=it.pezzo;x.pezzoNome=it.pezzoNome;x.pezzoUno=it.pezzoUno}l.push(x)}
+    if(!qb)x.q=(x.q||0)+v;
+    if(!x.ric.includes(S.r.titolo))x.ric.push(S.r.titolo);
+    n++;
+  }));
+  spesaSave(l);return n;
+}
+
+function renderSpesa(){
+  document.title='Lista della spesa';
+  $('#sub').innerHTML='<a href="#">← Tutte le ricette</a>';
+  const l=spesaLoad().map((x,i)=>Object.assign({i},x));
+  const ord=[...l.filter(x=>!x.fatto).sort((a,b)=>a.nome.localeCompare(b.nome,'it')),...l.filter(x=>x.fatto)];
+  const q=x=>x.mano?'':x.q==null?'q.b.':esc(fmtQ({u:x.u},x.q))+pezziTxt(x,x.q);
+  const nDa=l.filter(x=>!x.fatto).length;
+  app.innerHTML=`<div class="top"><h2>🛒 Lista della spesa</h2><p>${nDa?nDa+' da comprare':'Niente da comprare'}${l.length-nDa?' · '+(l.length-nDa)+(l.length-nDa===1?' preso':' presi'):''}</p></div>
+  <form id="spAdd" class="spadd"><input id="spNew" placeholder="Aggiungi a mano, es. pane" aria-label="Aggiungi a mano"><button class="go" type="submit">Aggiungi</button></form>
+  ${l.length?`<ul class="spesa">${ord.map(x=>`<li class="${x.fatto?'preso':''}"><label><input type="checkbox" data-sp="${x.i}" ${x.fatto?'checked':''}><span class="nm">${esc(x.nome)}${x.ric&&x.ric.length?`<small>${esc(x.ric.join(' · '))}</small>`:''}</span><span class="q">${q(x)}</span></label></li>`).join('')}</ul>`
+  :'<p class="vuoto">La lista è vuota. Apri una ricetta, scegli le dosi e tocca «Aggiungi alla lista della spesa».</p>'}
+  ${l.length?`<div class="links"><button class="ghost" id="spCopy">Copia la lista</button>${l.length-nDa?'<button class="ghost" id="spDone">Togli i presi</button>':''}<button class="ghost" id="spClear">Svuota la lista</button></div><p class="hint" id="spmsg" role="status"></p>`:''}`;
+}
+
+// "circa 3 uova medie": il conteggio segue la quantità ricalcolata
+function pezziTxt(it,v){
+  if(it.pezzo&&it.u==='g'){
+    const n=Math.max(0.5,Math.round(v/it.pezzo*2)/2);
+    return `<small>circa ${num(n,1)} ${esc(n<=1&&it.pezzoUno?it.pezzoUno:(it.pezzoNome||''))}</small>`;
+  }
+  if(it.gPer)return `<small>circa ${num(Math.round(v*it.gPer/5)*5,0)} g</small>`;
+  return '';
 }
 
 function fotoStrip(f){
@@ -301,7 +367,9 @@ function renderRecipe(){
     ${fotoStrip(s.foto)}
     ${s.testo?(s.foto&&s.foto.length?`<p class="tx">${esc(s.testo)}</p>`:`<details><summary>Come si fa</summary><p>${esc(s.testo)}</p></details>`):''}</div></li>`).join('')}
     <li><div class="when"><b class="t" id="readyT"></b><span class="dd" id="readyD"></span></div><div class="dot end"></div><div class="body"><h3>Pronto</h3></div></li></ol></section>
-  <section class="sec"><h2>Ingredienti</h2><div class="ing" id="ing"></div></section>
+  <section class="sec"><h2>Ingredienti</h2>
+    <p style="margin:0 0 12px"><button class="go" id="addSpesa">🛒 Aggiungi alla lista della spesa</button> <span class="hint" id="smsg" role="status"></span></p>
+    <div class="ing" id="ing"></div></section>
   ${r.note?`<p class="foot">${esc(r.note)}</p>`:''}
   ${r.fonte&&/^https:\/\//.test(r.fonte)?`<p class="foot">Fonte: <a href="${esc(r.fonte)}" target="_blank" rel="noopener">${esc(r.fonteNome||r.fonte)}</a></p>`:''}`;
   $('#tot').hidden=!(r.base.peso>1&&f.peso>1);
@@ -329,7 +397,7 @@ function update(){
   $('#ing').innerHTML=S.r.gruppi.map(gr=>`<div class="grp"><h3>${esc(gr.nome)}</h3><table>${gr.ingredienti.map(it=>{
     if(it.qb||it.q==null)return `<tr><td>${esc(it.nome)}</td><td class="q">q.b.</td></tr>`;
     const m=it.id&&mult[it.id]?mult[it.id]:1,v=it.q*(it.fisso?1:fac)*m;
-    const extra=it.pezzo&&it.u==='g'?`<small>circa ${num(Math.round(v/it.pezzo*2)/2,1)} ${esc(it.pezzoNome||'')}</small>`:'';
+    const extra=pezziTxt(it,v);
     const ch=m!==1?`<small>ridotto per l'attesa lunga</small>`:'';
     return `<tr><td>${esc(it.nome)}</td><td class="q">${esc(fmtQ(it,v))}${extra}${ch}</td></tr>`}).join('')}</table></div>`).join('');
 }
@@ -353,7 +421,16 @@ app.addEventListener('click',e=>{
     try{sessionStorage.setItem('ricettario:sezione',S.cat||'')}catch(e){}
     renderHome();return;
   }
+  if(b.id==='spCopy'){
+    const l=spesaLoad().filter(x=>!x.fatto);
+    const txt=['Lista della spesa',...l.map(x=>'- '+x.nome+(x.q!=null?': '+fmtQ({u:x.u},x.q):''))].join('\n');
+    navigator.clipboard.writeText(txt).then(()=>{$('#spmsg').textContent='Lista copiata'}).catch(()=>{$('#spmsg').textContent='Copia non riuscita'});
+    return;
+  }
+  if(b.id==='spDone'){spesaSave(spesaLoad().filter(x=>!x.fatto));renderSpesa();return}
+  if(b.id==='spClear'){if(confirm('Svuotare tutta la lista della spesa?')){spesaSave([]);renderSpesa()}return}
   if(!S.r)return;
+  if(b.id==='addSpesa'){const n=aggiungiSpesa();$('#smsg').innerHTML=`Aggiunti ${n} ingredienti. <a href="#spesa">Apri la lista</a>`;return}
   const P=S.plan;
   if(b.dataset.f&&b.dataset.f!==P.formato){P.formato=b.dataset.f;const f=S.r.formati.find(x=>x.id===P.formato);P.qta=f.qta||1;P.durate={};renderRecipe();save()}
   else if(b.dataset.a&&b.dataset.a!==P.ancora){
@@ -372,8 +449,20 @@ app.addEventListener('input',e=>{
   const t=e.target;if(!S.r)return;
   if(t.type==='range'){S.plan.durate[t.dataset.id]=+t.value;$('#toast').textContent='';update();save()}
 });
+app.addEventListener('submit',e=>{
+  if(e.target.id!=='spAdd')return;
+  e.preventDefault();
+  const v=$('#spNew').value.trim();if(!v)return;
+  const l=spesaLoad();l.push({k:chiaveSp(v,'')+'|mano|'+Date.now(),nome:v,u:'',q:null,mano:true,ric:[],fatto:false});
+  spesaSave(l);renderSpesa();$('#spNew').focus();
+});
 app.addEventListener('change',e=>{
-  const t=e.target;if(!S.r)return;
+  const t=e.target;
+  if(t.dataset.sp!=null){
+    const l=spesaLoad(),x=l[+t.dataset.sp];if(x){x.fatto=t.checked;spesaSave(l)}
+    const y=scrollY;renderSpesa();scrollTo(0,y);return;
+  }
+  if(!S.r)return;
   if(t.id==='when'&&fromInput(t.value)){S.plan.quando=t.value;update();save()}
   if(t.id==='nd'&&t.value){S.plan.notteDa=t.value;update();save()}
   if(t.id==='na'&&t.value){S.plan.notteA=t.value;update();save()}
@@ -382,6 +471,7 @@ app.addEventListener('change',e=>{
 async function route(){
   const id=decodeURIComponent(location.hash.slice(1));
   const r=S.recipes.find(x=>x.id===id);
+  if(id==='spesa'){S.r=null;renderSpesa();scrollTo(0,0);return}
   if(!r){S.r=null;renderHome();return}
   S.r=r;S.plan=defaultPlan(r);
   app.innerHTML='<p class="msg">Apro la ricetta…</p>';
