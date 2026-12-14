@@ -62,8 +62,14 @@ main{padding:20px 0 60px}
 .fav[aria-pressed=true]{color:var(--gold)}
 .top .fav{position:static;flex:none}
 .top .th{display:flex;align-items:center;gap:8px;justify-content:space-between}
-.jump{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}
-.jump button{border:1px solid var(--line);border-radius:999px;background:var(--card);padding:8px 14px;min-height:40px;font-size:15px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 4px}
+.tiles button{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);border-radius:18px;background:var(--card);padding:12px 4px 10px;min-height:96px}
+.tiles .ico{font-size:38px;line-height:1.1}
+.tiles .nm{font-weight:700;font-size:15px}
+.tiles .ct{font-size:12px;color:var(--soft)}
+.tiles button[aria-pressed=true]{background:var(--brown);border-color:var(--brown);color:var(--bg)}
+.tiles button[aria-pressed=true] .ct{color:inherit;opacity:.8}
+@media (max-width:360px){.tiles .nm{font-size:13px}.tiles .ico{font-size:32px}}
 .cat{margin-top:26px;scroll-margin-top:12px}
 .cat>h2{font-size:26px;margin-bottom:10px;display:flex;align-items:baseline;gap:8px}
 .cat>h2 small{font-family:Figtree,system-ui,sans-serif;font-size:14px;color:var(--soft)}
@@ -145,8 +151,9 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const GG=['dom','lun','mar','mer','gio','ven','sab'];
 const pad=n=>String(n).padStart(2,'0');
-const S={db:null,recipes:[],r:null,plan:null,saveT:null,fav:new Set()};
-const CAT=[['antipasti','Antipasti'],['primi','Primi'],['secondi','Secondi'],['dolci','Dolci']];
+const S={db:null,recipes:[],r:null,plan:null,saveT:null,fav:new Set(),cat:null};
+try{S.cat=sessionStorage.getItem('ricettario:sezione')||null}catch(e){}
+const CAT=[['antipasti','Antipasti','🥗'],['primi','Primi','🍝'],['secondi','Secondi','🍗'],['dolci','Dolci','🍰']];
 const FAVK='ricettario:preferiti';
 try{S.fav=new Set(JSON.parse(localStorage.getItem(FAVK))||[])}catch(e){}
 const app=$('#app');
@@ -235,12 +242,18 @@ function renderHome(){
   document.title='Ricettario';
   const card=r=>`<div class="rc"><a href="#${esc(r.id)}">${/^https:\/\//.test(r.immagine||'')?`<img class="thumb" src="${esc(r.immagine)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'<span class="thumb"></span>'}<span><h2>${esc(r.titolo)}</h2><p>${esc(r.descrizione||'')}</p></span></a>${favBtn(r.id)}</div>`;
   const sez=[];
-  const pref=S.recipes.filter(r=>S.fav.has(r.id));
-  sez.push({id:'preferiti',nome:'★ Preferiti',ric:pref,vuoto:'Tocca la stella ☆ di una ricetta per trovarla qui.'});
-  CAT.forEach(([id,nome])=>sez.push({id,nome,ric:S.recipes.filter(r=>r.categoria===id),vuoto:'Nessuna ricetta, per ora.'}));
-  const altre=S.recipes.filter(r=>!CAT.some(c=>c[0]===r.categoria));
-  if(altre.length)sez.push({id:'altre',nome:'Altre',ric:altre});
-  app.innerHTML=`<nav class="jump" aria-label="Vai alla sezione">${sez.map(s=>`<button data-go="${s.id}">${esc(s.nome)}</button>`).join('')}</nav>
+  const conta=id=>S.recipes.filter(r=>r.categoria===id).length;
+  if(!CAT.some(x=>x[0]===S.cat))S.cat=null;
+  if(S.cat){
+    const c=CAT.find(x=>x[0]===S.cat);
+    sez.push({id:S.cat,nome:c[1],ric:S.recipes.filter(r=>r.categoria===S.cat),vuoto:'Nessuna ricetta, per ora.'});
+  }else{
+    sez.push({id:'preferiti',nome:'★ Preferiti',ric:S.recipes.filter(r=>S.fav.has(r.id)),vuoto:'Tocca la stella ☆ di una ricetta per trovarla qui.'});
+    const altre=S.recipes.filter(r=>!CAT.some(c=>c[0]===r.categoria));
+    if(altre.length)sez.push({id:'altre',nome:'Altre',ric:altre});
+  }
+  app.innerHTML=`<nav class="tiles" aria-label="Sezioni">${CAT.map(([id,nome,ico])=>`<button data-cat="${id}" aria-pressed="${S.cat===id}"><span class="ico" aria-hidden="true">${ico}</span><span class="nm">${nome}</span><span class="ct">${conta(id)}</span></button>`).join('')}</nav>
+  ${S.cat?'':'<p class="hint" style="margin:6px 0 0">Tocca un\'icona per vedere le ricette di quella sezione.</p>'}
   ${sez.map(s=>`<section class="cat" id="sez-${s.id}"><h2>${esc(s.nome)} <small>${s.ric.length}</small></h2>${s.ric.length?`<div class="list">${s.ric.map(card).join('')}</div>`:`<p class="vuoto">${esc(s.vuoto)}</p>`}</section>`).join('')}
   <p class="add">${S.recipes.length} ricette · fonte: i tuoi ricettari GialloZafferano.</p>`;
 }
@@ -335,7 +348,11 @@ app.addEventListener('click',e=>{
     else{const y=scrollY;renderHome();scrollTo(0,y)}
     return;
   }
-  if(b.dataset.go){const s=document.getElementById('sez-'+b.dataset.go);if(s)s.scrollIntoView({behavior:'smooth'});return}
+  if(b.dataset.cat){
+    S.cat=S.cat===b.dataset.cat?null:b.dataset.cat;
+    try{sessionStorage.setItem('ricettario:sezione',S.cat||'')}catch(e){}
+    renderHome();return;
+  }
   if(!S.r)return;
   const P=S.plan;
   if(b.dataset.f&&b.dataset.f!==P.formato){P.formato=b.dataset.f;const f=S.r.formati.find(x=>x.id===P.formato);P.qta=f.qta||1;P.durate={};renderRecipe();save()}
