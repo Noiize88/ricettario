@@ -105,6 +105,9 @@ main{padding:20px 0 60px}
 .step{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 .step button{width:44px;height:44px;border:0;background:none;font-size:22px}
 .step b{min-width:2.4em;text-align:center;font-size:18px}
+.step input{width:5.2em;border:0;background:none;text-align:right;font-size:18px;font-weight:700;padding:0;min-height:44px;-moz-appearance:textfield}
+.step input::-webkit-inner-spin-button,.step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.step .gu{font-size:18px;font-weight:700;padding:0 4px 0 3px}
 input[type=datetime-local],input[type=time]{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:9px 10px;min-height:44px}
 .go{border:0;border-radius:12px;background:var(--acc);color:#fff;font-weight:700;padding:11px 16px;min-height:44px}
 .ghost{border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:10px 14px;min-height:44px}
@@ -350,8 +353,8 @@ function renderRecipe(){
   ${/^https:\/\//.test(r.fonte||'')?`<div class="links"><a class="ghost" href="${esc(r.fonte)}" target="_blank" rel="noopener">Ricetta originale</a>${r.video?`<a class="go" href="${esc(r.fonte)}" target="_blank" rel="noopener">▶ Guarda il video</a>`:''}</div>`:''}
   ${r.stimato?`<p class="hint">I tempi dei passaggi sono stimati dal testo della ricetta: per lievitazioni e riposi guarda l'impasto più che l'orologio.</p>`:''}</div>
   <section class="panel" aria-label="Impostazioni">
-    <div><span class="lab">Formato</span><div class="seg" id="fmt">${r.formati.map(x=>`<button data-f="${esc(x.id)}" aria-pressed="${x.id===plan.formato}">${esc(x.nome)}</button>`).join('')}</div></div>
-    <div class="row"><div><span class="lab">Quantità${f.unita?' ('+esc(f.unita)+')':''}</span><div class="step"><button id="qm" aria-label="Meno">−</button><b id="qv">${plan.qta}</b><button id="qp" aria-label="Più">+</button></div></div><p class="hint" id="tot"></p></div>
+    ${r.formati.length>1?`<div><span class="lab">Formato</span><div class="seg" id="fmt">${r.formati.map(x=>`<button data-f="${esc(x.id)}" aria-pressed="${x.id===plan.formato}">${esc(x.nome)}</button>`).join('')}</div></div>`:''}
+    <div class="row"><div><span class="lab">Quantità${f.unita?' ('+esc(f.unita)+')':''}</span><div class="step"><button id="qm" aria-label="Meno">−</button>${f.passo?`<input id="qin" type="number" inputmode="numeric" min="${f.passo}" step="${f.passo}" value="${plan.qta}" aria-label="Grammi"><span class="gu">g</span>`:`<b id="qv">${plan.qta}</b>`}<button id="qp" aria-label="Più">+</button></div></div><p class="hint" id="tot"></p></div>
     <div class="row"><div><span class="lab">Fisso</span><div class="seg" id="anc"><button data-a="inizio" aria-pressed="${plan.ancora==='inizio'}">L'ora di inizio</button><button data-a="fine" aria-pressed="${plan.ancora==='fine'}">Quando è pronto</button></div></div>
     <div><label class="lab" for="when">${plan.ancora==='fine'?'Pronto per':'Inizio'}</label><input type="datetime-local" id="when" value="${esc(plan.quando)}"></div></div>
     <div class="row"><div><span class="lab">Non ci sono dalle</span><input type="time" id="nd" value="${esc(plan.notteDa)}"></div><div><span class="lab">alle</span><input type="time" id="na" value="${esc(plan.notteA)}"></div><button class="go" id="opt">Trova orari comodi</button></div>
@@ -372,7 +375,7 @@ function renderRecipe(){
     <div class="ing" id="ing"></div></section>
   ${r.note?`<p class="foot">${esc(r.note)}</p>`:''}
   ${r.fonte&&/^https:\/\//.test(r.fonte)?`<p class="foot">Fonte: <a href="${esc(r.fonte)}" target="_blank" rel="noopener">${esc(r.fonteNome||r.fonte)}</a></p>`:''}`;
-  $('#tot').hidden=!(r.base.peso>1&&f.peso>1);
+  $('#tot').hidden=!(f.passo||(r.base.peso>1&&f.peso>1));
   update();
 }
 
@@ -392,7 +395,12 @@ function update(){
   $('#readyT').textContent=fTime(end);$('#readyD').textContent=fDay(end);
   $('#sum').innerHTML=`<div><small>Inizi</small><strong>${fDay(start)} · ${fTime(start)}</strong></div><div><small>Pronto</small><strong>${fDay(end)} · ${fTime(end)}</strong></div><div class="${n?'bad':'n'}"><small>Passaggi di notte</small><strong>${n}</strong></div>`;
   const fac=factor(),f=S.r.formati.find(x=>x.id===S.plan.formato)||S.r.formati[0];
-  $('#tot').textContent=`Impasto totale circa ${num(Math.round(S.plan.qta*f.peso),0)} g`;
+  if(f.passo){
+    const k=S.plan.qta/f.qta,p=[`×${num(Math.round(k*100)/100,2)} rispetto alla ricetta`];
+    if(f.pers)p.push(`circa ${num(Math.max(1,Math.round(f.pers*k)),0)} persone`);
+    if(f.stampo){const d=Math.round(f.stampo*Math.sqrt(k));p.push(d===f.stampo?`stampo da ${f.stampo} cm`:`stampo circa ${d} cm (ricetta: ${f.stampo} cm)`)}
+    $('#tot').textContent=p.join(' · ');
+  }else $('#tot').textContent=`Impasto totale circa ${num(Math.round(S.plan.qta*f.peso),0)} g`;
   const mult={};rules.forEach(g=>{mult[g.ingrediente]=(mult[g.ingrediente]||1)*g.fattore});
   $('#ing').innerHTML=S.r.gruppi.map(gr=>`<div class="grp"><h3>${esc(gr.nome)}</h3><table>${gr.ingredienti.map(it=>{
     if(it.qb||it.q==null)return `<tr><td>${esc(it.nome)}</td><td class="q">q.b.</td></tr>`;
@@ -436,7 +444,12 @@ app.addEventListener('click',e=>{
   else if(b.dataset.a&&b.dataset.a!==P.ancora){
     const st=steps(),sc=schedule(st,st.map(s=>s.d));
     P.quando=toInput(new Date(b.dataset.a==='fine'?sc[sc.length-1].b:sc[0].a));P.ancora=b.dataset.a;renderRecipe();save()}
-  else if(b.id==='qm'||b.id==='qp'){P.qta=Math.max(1,Math.min(99,P.qta+(b.id==='qp'?1:-1)));$('#qv').textContent=P.qta;update();save()}
+  else if(b.id==='qm'||b.id==='qp'){
+    const f=S.r.formati.find(x=>x.id===P.formato)||S.r.formati[0],st=f.passo||1;
+    const v=b.id==='qp'?Math.floor(P.qta/st)*st+st:Math.ceil(P.qta/st)*st-st;
+    P.qta=f.passo?Math.max(st,Math.min(f.qta*20,v)):Math.max(1,Math.min(99,v));
+    if(f.passo)$('#qin').value=P.qta;else $('#qv').textContent=P.qta;
+    update();save()}
   else if(b.dataset.r){delete P.durate[b.dataset.r];const s=steps().find(x=>x.id===b.dataset.r);const inp=app.querySelector(`input[data-id="${CSS.escape(b.dataset.r)}"]`);if(inp)inp.value=s.d;update();save()}
   else if(b.id==='opt')optimize();
   else if(b.id==='copy'){
@@ -463,6 +476,10 @@ app.addEventListener('change',e=>{
     const y=scrollY;renderSpesa();scrollTo(0,y);return;
   }
   if(!S.r)return;
+  if(t.id==='qin'){
+    const f=S.r.formati.find(x=>x.id===S.plan.formato)||S.r.formati[0],v=Math.round(+t.value);
+    if(v>0){S.plan.qta=Math.min(f.qta*20,v);t.value=S.plan.qta;update();save()}else t.value=S.plan.qta;
+  }
   if(t.id==='when'&&fromInput(t.value)){S.plan.quando=t.value;update();save()}
   if(t.id==='nd'&&t.value){S.plan.notteDa=t.value;update();save()}
   if(t.id==='na'&&t.value){S.plan.notteA=t.value;update();save()}
@@ -476,6 +493,8 @@ async function route(){
   S.r=r;S.plan=defaultPlan(r);
   app.innerHTML='<p class="msg">Apro la ricetta…</p>';
   try{const sn=await S.db.doc('piani/'+r.id).get();if(sn.exists)S.plan=Object.assign(defaultPlan(r),sn.data(),{durate:Object.assign({},(sn.data()||{}).durate)})}catch(e){}
+  // se la ricetta ha cambiato modo di dosare (es. da persone a peso), si riparte dalle dosi originali
+  if(!r.formati.some(f=>f.id===S.plan.formato)){const d=defaultPlan(r);S.plan.formato=d.formato;S.plan.qta=d.qta}
   if(S.r===r)renderRecipe();
   scrollTo(0,0);
 }
