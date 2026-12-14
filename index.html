@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ricettario</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ricettario">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#5a2f1b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icona-180.png">
+<link rel="icon" href="icona-180.png">
+<meta name="description"content="Un ricettario personale che pianifica i tempi delle ricette lunghe, come i lievitati. Per ogni ricetta si scelgono formato e quantità, le dosi si ricalcolano e si fissa l'ora di inizio o quella in cui si vuole il risultato pronto: la linea del tempo mostra quando fare ogni passaggio. Ogni attesa si regola solo entro i limiti sicuri della ricetta, e c'è una ricerca automatica degli orari che evita la notte. Simile a un planner di panificazione o a un timer da cucina.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#17110d);--ink:light-dark(#24160f,#f3e9df);--soft:light-dark(#7a6656,#b9a796);--line:light-dark(#eadfd4,#3a2c22);--card:light-dark(#fbf6f1,#21180f);--brown:light-dark(#6b3a22,#c98a5e);--band:#5a2f1b;--gold:#f2b53a;--acc:light-dark(#d4550f,#ff8a3d);--cold:light-dark(#2f6fa3,#7fb4e0);--warn:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Young Serif",Georgia,serif;font-weight:400;line-height:1.1;margin:0}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:#fff4e8;padding:22px 0 26px}
+header .wrap{display:flex;gap:14px;align-items:center}
+header a{color:inherit;text-decoration:none}
+.cup{flex:none;width:46px;height:40px;background:repeating-linear-gradient(90deg,#8a4a2a 0 3px,#6b3a22 3px 6px);border-radius:3px 3px 8px 8px;position:relative}
+.cup::before{content:"";position:absolute;left:-4px;right:-4px;top:-16px;height:22px;background:var(--gold);border-radius:50% 50% 30% 30%}
+header h1{font-size:clamp(28px,6vw,40px)}
+header p{margin:2px 0 0;opacity:.8;font-size:15px}
+</style>
+<header><div class="wrap"><div class="cup" aria-hidden="true"></div><div><h1><a href="#" id="home">Ricettario</a></h1><p id="sub">Le tue ricette, con dosi e orari su misura</p></div></div></header>
+
+<style>
+main{padding:20px 0 60px}
+.msg{padding:28px 0;color:var(--soft)}
+.list{display:grid;gap:12px}
+.rc{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.rc>a{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;align-items:center;padding:12px 56px 12px 12px;text-decoration:none;color:inherit}
+.rc h2{font-size:20px}
+.rc p{margin:4px 0 0;color:var(--soft);font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.thumb{width:76px;height:76px;border-radius:10px;object-fit:cover;background:var(--line);display:block}
+.hero{display:block;width:100%;max-height:340px;object-fit:cover;border-radius:16px;margin:12px 0 4px;background:var(--line)}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.links a{text-decoration:none;display:inline-flex;align-items:center}
+.links a.ghost{color:var(--ink)}
+.ph{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:8px 0 4px;padding-bottom:4px}
+.ph a{flex:none;scroll-snap-align:start}
+.ph img{display:block;height:150px;width:auto;max-width:85vw;border-radius:10px;object-fit:cover;background:var(--line)}
+.tx{margin:6px 0 0;font-size:15px}
+.fav{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;border-radius:50%;background:none;font-size:26px;line-height:1;color:var(--soft)}
+.fav[aria-pressed=true]{color:var(--gold)}
+.top .fav{position:static;flex:none}
+.top .th{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.jump{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}
+.jump button{border:1px solid var(--line);border-radius:999px;background:var(--card);padding:8px 14px;min-height:40px;font-size:15px}
+.cat{margin-top:26px;scroll-margin-top:12px}
+.cat>h2{font-size:26px;margin-bottom:10px;display:flex;align-items:baseline;gap:8px}
+.cat>h2 small{font-family:Figtree,system-ui,sans-serif;font-size:14px;color:var(--soft)}
+.vuoto{margin:0;padding:14px 18px;border:1px dashed var(--line);border-radius:14px;color:var(--soft);font-size:15px}
+.add{margin-top:18px;font-size:14px;color:var(--soft)}
+</style>
+<main class="wrap" id="app"><p class="msg" id="loading">Carico le ricette…</p></main>
+
+<style>
+.top h2{font-size:clamp(28px,6vw,40px);margin-top:4px}
+.top p{margin:6px 0 0;color:var(--soft)}
+.top a{color:var(--brown)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:18px 0;display:grid;gap:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.lab{font-size:13px;color:var(--soft);display:block;margin-bottom:6px}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+.seg button{border:0;background:none;padding:10px 14px;min-height:44px}
+.seg button[aria-pressed=true]{background:var(--brown);color:var(--bg);font-weight:700}
+.step{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.step button{width:44px;height:44px;border:0;background:none;font-size:22px}
+.step b{min-width:2.4em;text-align:center;font-size:18px}
+input[type=datetime-local],input[type=time]{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:9px 10px;min-height:44px}
+.go{border:0;border-radius:12px;background:var(--acc);color:#fff;font-weight:700;padding:11px 16px;min-height:44px}
+.ghost{border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:10px 14px;min-height:44px}
+.hint{font-size:14px;color:var(--soft);margin:0}
+.toast{font-size:14px;margin:0;color:var(--acc);font-weight:600}
+</style>
+
+<style>
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0 14px}
+.sum div{border-radius:14px;padding:12px 14px;background:var(--brown);color:var(--bg)}
+.sum div.n{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.sum div.bad{background:var(--warn);color:#fff}
+.sum small{display:block;font-size:13px;opacity:.85}
+.sum strong{font-size:20px;font-family:"Young Serif",Georgia,serif;font-weight:400}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:78px 18px minmax(0,1fr);gap:0 10px;position:relative;padding-bottom:18px}
+.tl li::before{content:"";position:absolute;left:96px;top:18px;bottom:-2px;width:2px;background:var(--line)}
+.tl li:last-child::before{display:none}
+.when{text-align:right;line-height:1.2;padding-top:2px}
+.when b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.when span{font-size:13px;color:var(--soft)}
+.dot{width:16px;height:16px;border-radius:50%;margin-top:5px;border:3px solid var(--brown);background:var(--bg);position:relative;z-index:1}
+.dot.on{background:var(--acc);border-color:var(--acc)}
+.dot.end{background:var(--gold);border-color:var(--gold)}
+.body h3{font-family:Figtree,system-ui,sans-serif;font-weight:700;font-size:17px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{font-size:13px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--soft)}
+.chip.hot{border-color:var(--acc);color:var(--acc)}
+.chip.cold{border-color:var(--cold);color:var(--cold)}
+.chip.night{background:var(--warn);border-color:var(--warn);color:#fff}
+.sl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px;color:var(--soft)}
+input[type=range]{width:100%;accent-color:var(--acc);min-height:44px}
+.note{font-size:14px;color:var(--acc);margin:4px 0 0}
+.reset{border:0;background:none;color:var(--brown);text-decoration:underline;font-size:13px;padding:6px 0}
+details{margin-top:4px}
+summary{cursor:pointer;color:var(--brown);font-size:14px;min-height:32px}
+details p{margin:6px 0 0;font-size:15px}
+</style>
+
+<style>
+.ing{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.grp{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.grp h3{font-size:19px;margin-bottom:6px}
+.grp table{width:100%;border-collapse:collapse;font-size:15px}
+.grp td{padding:5px 0;border-top:1px solid var(--line);vertical-align:top}
+.grp tr:first-child td{border-top:0}
+.grp td.q{text-align:right;font-weight:700;white-space:nowrap;padding-left:10px;font-variant-numeric:tabular-nums}
+.grp td small{display:block;color:var(--soft);font-weight:400;font-size:13px}
+.sec{margin-top:28px}
+.sec>h2{font-size:26px;margin-bottom:10px}
+.foot{margin-top:24px;font-size:14px;color:var(--soft)}
+.foot a{color:var(--brown)}
+</style>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const GG=['dom','lun','mar','mer','gio','ven','sab'];
+const pad=n=>String(n).padStart(2,'0');
+const S={db:null,recipes:[],r:null,plan:null,saveT:null,fav:new Set()};
+const CAT=[['antipasti','Antipasti'],['primi','Primi'],['secondi','Secondi'],['dolci','Dolci']];
+const FAVK='ricettario:preferiti';
+try{S.fav=new Set(JSON.parse(localStorage.getItem(FAVK))||[])}catch(e){}
+const app=$('#app');
+
+const toInput=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const fromInput=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(s||'');return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]):null};
+const hm=s=>{const [h,m]=(s||'0:0').split(':').map(Number);return h*60+(m||0)};
+const fDur=m=>{const h=Math.floor(m/60),r=m%60;return h?(r?`${h} h ${r} min`:`${h} h`):`${r} min`};
+const fDay=d=>`${GG[d.getDay()]} ${d.getDate()}`;
+const fTime=d=>`${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const num=(v,dec)=>v.toLocaleString('it-IT',{maximumFractionDigits:dec});
+
+function defaultPlan(r){
+  const f=r.formati[0],d=new Date();d.setDate(d.getDate()+1);d.setHours(7,0,0,0);
+  return {formato:f.id,qta:f.qta||1,ancora:'inizio',quando:toInput(d),notteDa:'23:00',notteA:'06:30',durate:{}};
+}
+
+function steps(){
+  const {r,plan}=S;
+  return r.passi.map(p=>{
+    const o=Object.assign({},p,(p.formati||{})[plan.formato]||{});
+    const v=plan.durate[o.id];
+    o.d=Math.min(o.max??o.def,Math.max(o.min??o.def,v??o.def));
+    return o;
+  });
+}
+
+function schedule(st,durs){
+  const tot=st.reduce((a,s,i)=>a+durs[i],0);
+  const anchor=fromInput(S.plan.quando)||new Date();
+  let t=S.plan.ancora==='fine'?anchor.getTime()-tot*60000:anchor.getTime();
+  return st.map((s,i)=>{const a=t;t+=durs[i]*60000;return{a,b:t}});
+}
+
+function inNight(ms){
+  const d=new Date(ms),m=d.getHours()*60+d.getMinutes(),a=hm(S.plan.notteDa),b=hm(S.plan.notteA);
+  return a>b?(m>=a||m<b):(m>=a&&m<b);
+}
+function nightMin(a,b){let n=0;for(let t=a;t<b;t+=15*60000)if(inNight(t))n+=15;return n}
+
+function penalty(st,durs){
+  const sc=schedule(st,durs);let p=0,cnt=0;
+  st.forEach((s,i)=>{
+    if(inNight(sc[i].a)){p+=60;cnt++}
+    if(s.attivo)p+=nightMin(sc[i].a,sc[i].b)*2;
+    p+=Math.abs(durs[i]-s.def)/60*2;
+  });
+  return {p,cnt};
+}
+
+function nightSteps(st,sc){return st.map((s,i)=>inNight(sc[i].a)||(s.attivo&&nightMin(sc[i].a,sc[i].b)>0))}
+
+function optimize(){
+  const st=steps(),flex=st.map((s,i)=>s.min<s.max?i:-1).filter(i=>i>=0);
+  const vals=i=>{const a=[];for(let v=st[i].min;v<=st[i].max;v+=15)a.push(v);if(a[a.length-1]!==st[i].max)a.push(st[i].max);return a};
+  const descend=d=>{for(let k=0;k<4;k++){let ch=false;for(const i of flex){let best=d[i],bp=penalty(st,d).p;for(const v of vals(i)){d[i]=v;const q=penalty(st,d).p;if(q<bp-1e-9){bp=q;best=v;ch=true}}d[i]=best}if(!ch)break}return d};
+  let best=descend(st.map(s=>s.def)),bp=penalty(st,best).p;
+  for(let r=0;r<40;r++){
+    const d=st.map(s=>s.def);for(const i of flex){const v=vals(i);d[i]=v[Math.floor(Math.random()*v.length)]}
+    descend(d);const q=penalty(st,d).p;if(q<bp){bp=q;best=d.slice()}
+  }
+  st.forEach((s,i)=>{if(s.min<s.max){if(best[i]===s.def)delete S.plan.durate[s.id];else S.plan.durate[s.id]=best[i]}});
+  const res=penalty(st,best);
+  renderRecipe();
+  $('#toast').textContent=res.cnt?`Con quest'orario ${res.cnt===1?'un passaggio cade':res.cnt+' passaggi cadono'} comunque di notte: prova a spostare l'inizio o l'ora in cui lo vuoi pronto.`:'Fatto: nessun passaggio di notte, tutte le attese restano nei limiti della ricetta.';
+  save();
+}
+
+function factor(){
+  const f=S.r.formati.find(x=>x.id===S.plan.formato)||S.r.formati[0];
+  return S.plan.qta*f.peso/S.r.base.peso;
+}
+
+function activeRules(st){
+  return (S.r.regole||[]).filter(g=>{const s=st.find(x=>x.id===g.passo);return s&&s.d>g.oltre});
+}
+
+function fmtQ(it,v){
+  if(!it.u||it.u==='pz'){const h=Math.round(v*2)/2;return num(h,1)}
+  if(it.u==='g')return v<10?num(Math.round(v*10)/10,1)+' g':num(Math.round(v),0)+' g';
+  return num(Math.round(v*4)/4,2)+' '+it.u;
+}
+
+function renderHome(){
+  $('#sub').textContent='Le tue ricette, con dosi e orari su misura';
+  document.title='Ricettario';
+  const card=r=>`<div class="rc"><a href="#${esc(r.id)}">${/^https:\/\//.test(r.immagine||'')?`<img class="thumb" src="${esc(r.immagine)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'<span class="thumb"></span>'}<span><h2>${esc(r.titolo)}</h2><p>${esc(r.descrizione||'')}</p></span></a>${favBtn(r.id)}</div>`;
+  const sez=[];
+  const pref=S.recipes.filter(r=>S.fav.has(r.id));
+  sez.push({id:'preferiti',nome:'★ Preferiti',ric:pref,vuoto:'Tocca la stella ☆ di una ricetta per trovarla qui.'});
+  CAT.forEach(([id,nome])=>sez.push({id,nome,ric:S.recipes.filter(r=>r.categoria===id),vuoto:'Nessuna ricetta, per ora.'}));
+  const altre=S.recipes.filter(r=>!CAT.some(c=>c[0]===r.categoria));
+  if(altre.length)sez.push({id:'altre',nome:'Altre',ric:altre});
+  app.innerHTML=`<nav class="jump" aria-label="Vai alla sezione">${sez.map(s=>`<button data-go="${s.id}">${esc(s.nome)}</button>`).join('')}</nav>
+  ${sez.map(s=>`<section class="cat" id="sez-${s.id}"><h2>${esc(s.nome)} <small>${s.ric.length}</small></h2>${s.ric.length?`<div class="list">${s.ric.map(card).join('')}</div>`:`<p class="vuoto">${esc(s.vuoto)}</p>`}</section>`).join('')}
+  <p class="add">${S.recipes.length} ricette · fonte: i tuoi ricettari GialloZafferano.</p>`;
+}
+
+function fotoStrip(f){
+  const l=(f||[]).filter(u=>/^https:\/\//.test(u||''));
+  if(!l.length)return '';
+  return `<div class="ph">${l.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></a>`).join('')}</div>`;
+}
+
+function favBtn(id){
+  const on=S.fav.has(id);
+  return `<button class="fav" data-fav="${esc(id)}" aria-pressed="${on}" aria-label="${on?'Togli dai preferiti':'Aggiungi ai preferiti'}">${on?'★':'☆'}</button>`;
+}
+function toggleFav(id){
+  if(S.fav.has(id))S.fav.delete(id);else S.fav.add(id);
+  try{localStorage.setItem(FAVK,JSON.stringify([...S.fav]))}catch(e){}
+}
+
+function renderRecipe(){
+  const {r,plan}=S,st=steps(),f=r.formati.find(x=>x.id===plan.formato)||r.formati[0];
+  document.title=r.titolo;
+  $('#sub').innerHTML='<a href="#">← Tutte le ricette</a>';
+  app.innerHTML=`
+  <div class="top"><div class="th"><h2>${esc(r.titolo)}</h2>${favBtn(r.id)}</div>
+  ${/^https:\/\//.test(r.immagine||'')?`<img class="hero" src="${esc(r.immagine)}" alt="" referrerpolicy="no-referrer">`:''}
+  <p>${esc(r.descrizione||'')}</p>
+  ${/^https:\/\//.test(r.fonte||'')?`<div class="links"><a class="ghost" href="${esc(r.fonte)}" target="_blank" rel="noopener">Ricetta originale</a>${r.video?`<a class="go" href="${esc(r.fonte)}" target="_blank" rel="noopener">▶ Guarda il video</a>`:''}</div>`:''}
+  ${r.stimato?`<p class="hint">I tempi dei passaggi sono stimati dal testo della ricetta: per lievitazioni e riposi guarda l'impasto più che l'orologio.</p>`:''}</div>
+  <section class="panel" aria-label="Impostazioni">
+    <div><span class="lab">Formato</span><div class="seg" id="fmt">${r.formati.map(x=>`<button data-f="${esc(x.id)}" aria-pressed="${x.id===plan.formato}">${esc(x.nome)}</button>`).join('')}</div></div>
+    <div class="row"><div><span class="lab">Quantità${f.unita?' ('+esc(f.unita)+')':''}</span><div class="step"><button id="qm" aria-label="Meno">−</button><b id="qv">${plan.qta}</b><button id="qp" aria-label="Più">+</button></div></div><p class="hint" id="tot"></p></div>
+    <div class="row"><div><span class="lab">Fisso</span><div class="seg" id="anc"><button data-a="inizio" aria-pressed="${plan.ancora==='inizio'}">L'ora di inizio</button><button data-a="fine" aria-pressed="${plan.ancora==='fine'}">Quando è pronto</button></div></div>
+    <div><label class="lab" for="when">${plan.ancora==='fine'?'Pronto per':'Inizio'}</label><input type="datetime-local" id="when" value="${esc(plan.quando)}"></div></div>
+    <div class="row"><div><span class="lab">Non ci sono dalle</span><input type="time" id="nd" value="${esc(plan.notteDa)}"></div><div><span class="lab">alle</span><input type="time" id="na" value="${esc(plan.notteA)}"></div><button class="go" id="opt">Trova orari comodi</button></div>
+    <p class="toast" id="toast" role="status"></p>
+  </section>
+  <div class="sum" id="sum"></div>
+  <button class="ghost" id="copy">Copia il programma</button> <span class="hint" id="cmsg"></span>
+  <section class="sec"><h2>Programma</h2><ol class="tl" id="tl">${st.map((s,i)=>`
+    <li data-i="${i}"><div class="when"><b class="t"></b><span class="dd"></span></div><div class="dot ${i===st.length-1?'end':s.attivo?'on':''}"></div>
+    <div class="body"><h3>${esc(s.titolo)}</h3><div class="chips"><span class="chip du"></span>${s.temp?`<span class="chip ${/frigo/i.test(s.temp)?'cold':/°/.test(s.temp)?'hot':''}">${esc(s.temp)}</span>`:''}${s.attivo?'<span class="chip">ci sei tu</span>':''}<span class="chip night" hidden>di notte</span></div>
+    ${s.min<s.max?`<div class="sl"><span>${fDur(s.min)}</span><input type="range" min="${s.min}" max="${s.max}" step="15" value="${s.d}" data-id="${esc(s.id)}" aria-label="Durata: ${esc(s.titolo)}"><span>${fDur(s.max)}</span></div><button class="reset" data-r="${esc(s.id)}">Ricetta: ${fDur(s.def)}</button>`:''}
+    <p class="note" hidden></p>
+    ${fotoStrip(s.foto)}
+    ${s.testo?(s.foto&&s.foto.length?`<p class="tx">${esc(s.testo)}</p>`:`<details><summary>Come si fa</summary><p>${esc(s.testo)}</p></details>`):''}</div></li>`).join('')}
+    <li><div class="when"><b class="t" id="readyT"></b><span class="dd" id="readyD"></span></div><div class="dot end"></div><div class="body"><h3>Pronto</h3></div></li></ol></section>
+  <section class="sec"><h2>Ingredienti</h2><div class="ing" id="ing"></div></section>
+  ${r.note?`<p class="foot">${esc(r.note)}</p>`:''}
+  ${r.fonte&&/^https:\/\//.test(r.fonte)?`<p class="foot">Fonte: <a href="${esc(r.fonte)}" target="_blank" rel="noopener">${esc(r.fonteNome||r.fonte)}</a></p>`:''}`;
+  $('#tot').hidden=!(r.base.peso>1&&f.peso>1);
+  update();
+}
+
+function update(){
+  const st=steps(),durs=st.map(s=>s.d),sc=schedule(st,durs),ns=nightSteps(st,sc),rules=activeRules(st);
+  document.querySelectorAll('#tl li[data-i]').forEach(li=>{
+    const i=+li.dataset.i,s=st[i],a=new Date(sc[i].a);
+    li.querySelector('.t').textContent=fTime(a);
+    li.querySelector('.dd').textContent=fDay(a);
+    li.querySelector('.du').textContent=fDur(s.d);
+    li.querySelector('.night').hidden=!ns[i];
+    const rs=li.querySelector('.reset');if(rs)rs.hidden=s.d===s.def;
+    const note=li.querySelector('.note'),g=rules.filter(x=>x.passo===s.id);
+    note.hidden=!g.length;note.textContent=g.map(x=>x.nota).join(' ');
+  });
+  const end=new Date(sc[sc.length-1].b),start=new Date(sc[0].a),n=ns.filter(Boolean).length;
+  $('#readyT').textContent=fTime(end);$('#readyD').textContent=fDay(end);
+  $('#sum').innerHTML=`<div><small>Inizi</small><strong>${fDay(start)} · ${fTime(start)}</strong></div><div><small>Pronto</small><strong>${fDay(end)} · ${fTime(end)}</strong></div><div class="${n?'bad':'n'}"><small>Passaggi di notte</small><strong>${n}</strong></div>`;
+  const fac=factor(),f=S.r.formati.find(x=>x.id===S.plan.formato)||S.r.formati[0];
+  $('#tot').textContent=`Impasto totale circa ${num(Math.round(S.plan.qta*f.peso),0)} g`;
+  const mult={};rules.forEach(g=>{mult[g.ingrediente]=(mult[g.ingrediente]||1)*g.fattore});
+  $('#ing').innerHTML=S.r.gruppi.map(gr=>`<div class="grp"><h3>${esc(gr.nome)}</h3><table>${gr.ingredienti.map(it=>{
+    if(it.qb||it.q==null)return `<tr><td>${esc(it.nome)}</td><td class="q">q.b.</td></tr>`;
+    const m=it.id&&mult[it.id]?mult[it.id]:1,v=it.q*(it.fisso?1:fac)*m;
+    const extra=it.pezzo&&it.u==='g'?`<small>circa ${num(Math.round(v/it.pezzo*2)/2,1)} ${esc(it.pezzoNome||'')}</small>`:'';
+    const ch=m!==1?`<small>ridotto per l'attesa lunga</small>`:'';
+    return `<tr><td>${esc(it.nome)}</td><td class="q">${esc(fmtQ(it,v))}${extra}${ch}</td></tr>`}).join('')}</table></div>`).join('');
+}
+
+function save(){
+  if(!S.db||!S.r)return;
+  clearTimeout(S.saveT);
+  S.saveT=setTimeout(()=>{S.db.doc('piani/'+S.r.id).set(JSON.parse(JSON.stringify(S.plan))).catch(()=>{})},800);
+}
+
+app.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.fav){
+    toggleFav(b.dataset.fav);
+    if(S.r)b.outerHTML=favBtn(b.dataset.fav);
+    else{const y=scrollY;renderHome();scrollTo(0,y)}
+    return;
+  }
+  if(b.dataset.go){const s=document.getElementById('sez-'+b.dataset.go);if(s)s.scrollIntoView({behavior:'smooth'});return}
+  if(!S.r)return;
+  const P=S.plan;
+  if(b.dataset.f&&b.dataset.f!==P.formato){P.formato=b.dataset.f;const f=S.r.formati.find(x=>x.id===P.formato);P.qta=f.qta||1;P.durate={};renderRecipe();save()}
+  else if(b.dataset.a&&b.dataset.a!==P.ancora){
+    const st=steps(),sc=schedule(st,st.map(s=>s.d));
+    P.quando=toInput(new Date(b.dataset.a==='fine'?sc[sc.length-1].b:sc[0].a));P.ancora=b.dataset.a;renderRecipe();save()}
+  else if(b.id==='qm'||b.id==='qp'){P.qta=Math.max(1,Math.min(99,P.qta+(b.id==='qp'?1:-1)));$('#qv').textContent=P.qta;update();save()}
+  else if(b.dataset.r){delete P.durate[b.dataset.r];const s=steps().find(x=>x.id===b.dataset.r);const inp=app.querySelector(`input[data-id="${CSS.escape(b.dataset.r)}"]`);if(inp)inp.value=s.d;update();save()}
+  else if(b.id==='opt')optimize();
+  else if(b.id==='copy'){
+    const st=steps(),sc=schedule(st,st.map(s=>s.d));
+    const txt=[S.r.titolo,...st.map((s,i)=>{const a=new Date(sc[i].a);return `${fDay(a)} ${fTime(a)} — ${s.titolo} (${fDur(s.d)})`}),`${fDay(new Date(sc[sc.length-1].b))} ${fTime(new Date(sc[sc.length-1].b))} — Pronto`].join('\n');
+    navigator.clipboard.writeText(txt).then(()=>{$('#cmsg').textContent='Copiato'}).catch(()=>{$('#cmsg').textContent='Copia non riuscita'});
+  }
+});
+app.addEventListener('input',e=>{
+  const t=e.target;if(!S.r)return;
+  if(t.type==='range'){S.plan.durate[t.dataset.id]=+t.value;$('#toast').textContent='';update();save()}
+});
+app.addEventListener('change',e=>{
+  const t=e.target;if(!S.r)return;
+  if(t.id==='when'&&fromInput(t.value)){S.plan.quando=t.value;update();save()}
+  if(t.id==='nd'&&t.value){S.plan.notteDa=t.value;update();save()}
+  if(t.id==='na'&&t.value){S.plan.notteA=t.value;update();save()}
+});
+
+async function route(){
+  const id=decodeURIComponent(location.hash.slice(1));
+  const r=S.recipes.find(x=>x.id===id);
+  if(!r){S.r=null;renderHome();return}
+  S.r=r;S.plan=defaultPlan(r);
+  app.innerHTML='<p class="msg">Apro la ricetta…</p>';
+  try{const sn=await S.db.doc('piani/'+r.id).get();if(sn.exists)S.plan=Object.assign(defaultPlan(r),sn.data(),{durate:Object.assign({},(sn.data()||{}).durate)})}catch(e){}
+  if(S.r===r)renderRecipe();
+  scrollTo(0,0);
+}
+window.addEventListener('hashchange',()=>{if(S.db)route()});
+
+// Il piano di ogni ricetta (formato, dosi, orari) resta salvato su questo dispositivo.
+const localDb={doc:path=>{const k='ricettario:'+path;return{
+  get:async()=>{let v=null;try{v=JSON.parse(localStorage.getItem(k))}catch(e){}return{exists:v!=null,data:()=>v}},
+  set:async v=>{localStorage.setItem(k,JSON.stringify(v))}}}};
+// Le ricette sono cifrate: si aprono solo con il codice di accesso.
+const KEYK='ricettario:chiave';
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const toB64=a=>btoa(String.fromCharCode(...new Uint8Array(a)));
+let PACK=null;
+
+async function decifra(raw){
+  const k=await crypto.subtle.importKey('raw',raw,'AES-CBC',false,['decrypt']);
+  const p=await crypto.subtle.decrypt({name:'AES-CBC',iv:b64(PACK.iv)},k,b64(PACK.dati));
+  const l=JSON.parse(new TextDecoder().decode(p));
+  if(!Array.isArray(l))throw new Error('formato');
+  return l;
+}
+async function deriva(codice){
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(codice),'PBKDF2',false,['deriveBits']);
+  return crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:b64(PACK.salt),iterations:PACK.iter},base,256);
+}
+function avvia(lista){
+  S.recipes=lista.filter(r=>r&&r.id&&r.passi&&r.formati&&r.gruppi).sort((a,b)=>String(a.titolo).localeCompare(String(b.titolo),'it'));
+  S.db=localDb;route();
+}
+function chiediCodice(msg){
+  $('#sub').textContent='Le tue ricette, con dosi e orari su misura';
+  app.innerHTML=`<form class="panel" id="lock" style="max-width:420px">
+    <div><label class="lab" for="cod">Codice di accesso</label>
+    <input id="cod" type="password" autocomplete="current-password" style="width:100%;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px;min-height:44px"></div>
+    <button class="go" type="submit">Apri il ricettario</button>
+    <p class="toast" role="status">${esc(msg||'')}</p></form>`;
+  $('#cod').focus();
+  $('#lock').addEventListener('submit',async e=>{
+    e.preventDefault();const t=e.target.querySelector('.toast');t.textContent='Controllo…';
+    try{const raw=await deriva($('#cod').value);const l=await decifra(raw);
+      try{localStorage.setItem(KEYK,toB64(raw)+'|'+PACK.salt)}catch(e){}
+      avvia(l);
+    }catch(err){t.textContent='Codice non corretto.'}
+  });
+}
+(async()=>{
+  try{PACK=await (await fetch('ricette.dati.json',{cache:'no-cache'})).json()}
+  catch(e){app.innerHTML='<p class="msg">Non riesco a caricare le ricette. Controlla la connessione e riprova.</p>';return}
+  const saved=(localStorage.getItem(KEYK)||'').split('|');
+  if(saved[0]&&saved[1]===PACK.salt){try{avvia(await decifra(b64(saved[0])));return}catch(e){}}
+  chiediCodice();
+})();
+}
+</script>
+</body>
+</html>
