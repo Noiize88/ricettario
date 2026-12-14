@@ -54,9 +54,15 @@ main{padding:20px 0 60px}
 .links{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
 .links a{text-decoration:none;display:inline-flex;align-items:center}
 .links a.ghost{color:var(--ink)}
-.ph{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:8px 0 4px;padding-bottom:4px}
-.ph a{flex:none;scroll-snap-align:start}
-.ph img{display:block;height:150px;width:auto;max-width:85vw;border-radius:10px;object-fit:cover;background:var(--line)}
+.ph{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;margin:8px 0 4px;position:relative;z-index:1}
+.ph a{display:block;flex:0 0 100%;scroll-snap-align:start}
+.ph a:not(:only-child){flex-basis:82%;max-width:320px}
+.ph img{display:block;width:100%;height:auto;min-height:60px;border-radius:10px;background:var(--line)}
+/* le foto dei passaggi di GialloZafferano sono strisce con più scatti affiancati: le divido in una griglia */
+.pz{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}
+.pz>span{flex:0 0 82%;max-width:320px;scroll-snap-align:start;display:block;position:relative;overflow:hidden;border-radius:10px;background:var(--line)}
+.pz>span img{position:absolute;top:0;height:100%;max-width:none;border-radius:0;min-height:0}
+@media (max-width:600px){.tl li .ph{margin-left:-116px}}
 .tx{margin:6px 0 0;font-size:15px}
 .fav{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;border-radius:50%;background:none;font-size:26px;line-height:1;color:var(--soft)}
 .fav[aria-pressed=true]{color:var(--gold)}
@@ -458,6 +464,17 @@ app.addEventListener('click',e=>{
     navigator.clipboard.writeText(txt).then(()=>{$('#cmsg').textContent='Copiato'}).catch(()=>{$('#cmsg').textContent='Copia non riuscita'});
   }
 });
+app.addEventListener('load',e=>{
+  const im=e.target;if(im.tagName!=='IMG'||!im.closest('.ph')||im.closest('.pz'))return;
+  const w=im.naturalWidth,h=im.naturalHeight,n=h&&w/h>2?Math.round(w/h/1.29):1;
+  if(n<2||n>6)return;
+  const box=document.createElement('div');box.className='pz';
+  for(let i=0;i<n;i++){
+    const c=document.createElement('span');c.style.aspectRatio=`${w/n} / ${h}`;
+    const k=im.cloneNode();k.style.width=n*100+'%';k.style.left=-i*100+'%';c.appendChild(k);box.appendChild(c);
+  }
+  im.replaceWith(box);
+},true);
 app.addEventListener('input',e=>{
   const t=e.target;if(!S.r)return;
   if(t.type==='range'){S.plan.durate[t.dataset.id]=+t.value;$('#toast').textContent='';update();save()}
